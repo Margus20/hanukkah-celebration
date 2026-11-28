@@ -105,6 +105,47 @@
   }
   #toast3d.warning { border-color: rgba(224, 138, 122, 0.6); }
   #toast3d.success { border-color: rgba(126, 200, 160, 0.6); }
+
+  /* ====== PANEL DE DIAGNÓSTICO ====== */
+  #diag {
+    position: fixed;
+    bottom: 40px;
+    left: 8px;
+    right: 8px;
+    max-height: 40vh;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid rgba(255, 80, 80, 0.5);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    color: #ff8888;
+    z-index: 9999;
+    display: none;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+  #diag.visible { display: block; }
+  #diag .ok { color: #7ec8a0; }
+  #diag .err { color: #ff6666; font-weight: bold; }
+  #diag .warn { color: #ffd700; }
+  #diag .info { color: #8ab4f8; }
+  #diag-toggle {
+    position: fixed;
+    bottom: 8px;
+    right: 8px;
+    z-index: 10000;
+    background: rgba(255, 80, 80, 0.8);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+    cursor: pointer;
+    font-weight: bold;
+  }
 </style>
 </head>
 <body>
@@ -115,8 +156,116 @@
 <div id="info">Arrastra para rotar · Rueda para zoom · Toca una vela para encenderla</div>
 <div id="toast3d"></div>
 
+<!-- Panel de diagnóstico -->
+<div id="diag"></div>
+<button id="diag-toggle" onclick="document.getElementById('diag').classList.toggle('visible')" title="Mostrar/ocultar diagnóstico">🔍</button>
+
+<!-- Script de diagnóstico ANTES del módulo -->
+<script>
+  (function() {
+    var diag = document.getElementById('diag');
+    var logs = [];
+    function log(msg, cls) {
+      logs.push('<div class="' + (cls || '') + '">' + msg + '</div>');
+      diag.innerHTML = logs.join('');
+    }
+    log('🔍 <strong>DIAGNÓSTICO INICIADO</strong>', 'info');
+    log('URL: ' + window.location.href, 'info');
+    log('Navegador: ' + navigator.userAgent.substring(0, 60) + '...', 'info');
+    
+    // Capturar errores globales
+    window.onerror = function(msg, url, line, col, error) {
+      log('❌ ERROR: ' + msg, 'err');
+      if (url) log('   Archivo: ' + url, 'err');
+      if (line) log('   Línea: ' + line, 'err');
+      return false;
+    };
+    
+    // Capturar errores de promesas no manejadas
+    window.addEventListener('unhandledrejection', function(e) {
+      log('❌ PROMESA FALLIDA: ' + e.reason, 'err');
+    });
+    
+    // Verificar si WebGL está disponible
+    try {
+      var testCanvas = document.createElement('canvas');
+      var gl = testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl');
+      if (gl) {
+        log('✅ WebGL disponible: ' + gl.getParameter(gl.VERSION), 'ok');
+      } else {
+        log('❌ WebGL NO disponible en este navegador', 'err');
+      }
+    } catch (e) {
+      log('❌ Error probando WebGL: ' + e.message, 'err');
+    }
+    
+    // Verificar si el archivo three.core.js existe
+    fetch('./lib/threejs/three.core.js')
+      .then(function(r) {
+        if (r.ok) {
+          log('✅ three.core.js encontrado (' + r.status + ')', 'ok');
+          return r.text();
+        } else {
+          log('❌ three.core.js NO encontrado (HTTP ' + r.status + ')', 'err');
+          log('   Ruta buscada: ./lib/threejs/three.core.js', 'warn');
+          return null;
+        }
+      })
+      .then(function(text) {
+        if (text) {
+          log('📄 Tamaño del archivo: ' + text.length + ' caracteres', 'info');
+          // Verificar si es un módulo válido
+          if (text.indexOf('export') !== -1) {
+            log('✅ El archivo contiene "export" (es un módulo ES)', 'ok');
+          } else {
+            log('⚠️ El archivo NO contiene "export" (puede no ser módulo ES)', 'warn');
+          }
+          // Verificar si tiene los exports que necesitamos
+          if (text.indexOf('Scene') !== -1) log('✅ Contiene Scene', 'ok');
+          else log('❌ NO contiene Scene', 'err');
+          if (text.indexOf('PerspectiveCamera') !== -1) log('✅ Contiene PerspectiveCamera', 'ok');
+          else log('❌ NO contiene PerspectiveCamera', 'err');
+          if (text.indexOf('WebGLRenderer') !== -1) log('✅ Contiene WebGLRenderer', 'ok');
+          else log('❌ NO contiene WebGLRenderer', 'err');
+        }
+      })
+      .catch(function(e) {
+        log('❌ No se pudo cargar three.core.js: ' + e.message, 'err');
+        log('   Posible causa: CORS o archivo no existe', 'warn');
+      });
+    
+    log('⏳ Esperando a que cargue el módulo...', 'info');
+    window.__diagLog = log;
+  })();
+</script>
+
 <script type="module">
-import * as THREE from './lib/threejs/three.core.js';
+// Intentar importar Three.js
+let THREE;
+try {
+  const threeModule = await import('./lib/threejs/three.core.js');
+  THREE = threeModule;
+  if (window.__diagLog) window.__diagLog('✅ THREE importado correctamente', 'ok');
+  if (window.__diagLog) window.__diagLog('   Scene: ' + (typeof THREE.Scene), 'info');
+  if (window.__diagLog) window.__diagLog('   PerspectiveCamera: ' + (typeof THREE.PerspectiveCamera), 'info');
+  if (window.__diagLog) window.__diagLog('   WebGLRenderer: ' + (typeof THREE.WebGLRenderer), 'info');
+} catch (err) {
+  if (window.__diagLog) {
+    window.__diagLog('❌ FALLÓ EL IMPORT DE THREE.JS', 'err');
+    window.__diagLog('   Error: ' + err.message, 'err');
+    window.__diagLog('   Tipo: ' + err.name, 'err');
+  }
+  // Mostrar error en pantalla grande
+  document.body.innerHTML = '<div style="padding:20px;color:#ff6666;font-family:monospace;font-size:14px;">' +
+    '<h2>❌ Error al cargar Three.js</h2>' +
+    '<p><strong>Error:</strong> ' + err.message + '</p>' +
+    '<p><strong>Tipo:</strong> ' + err.name + '</p>' +
+    '<p><strong>Ruta buscada:</strong> ./lib/threejs/three.core.js</p>' +
+    '<p><strong>Solución:</strong> Sube el archivo three.core.js a la carpeta lib/threejs/ de tu repositorio.</p>' +
+    '<p><a href="index.html" style="color:#e8c547;">← Volver al menú</a></p>' +
+    '</div>';
+  throw err;
+}
 
 // ====== CONFIGURACIÓN COMPARTIDA CON EL 2D ======
 const STORAGE_KEY = 'hanukkah_candle_states';
@@ -196,6 +345,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(window.devicePixelRatio);
 container.appendChild(renderer.domElement);
+
+if (window.__diagLog) window.__diagLog('✅ Escena 3D creada', 'ok');
 
 camera.position.set(0, 8, 22);
 camera.lookAt(0, 2, 0);
@@ -311,6 +462,7 @@ candlePositions.forEach((pos, i) => {
 });
 
 scene.add(menorahGroup);
+if (window.__diagLog) window.__diagLog('✅ Candelabro 3D creado con ' + candles.length + ' velas', 'ok');
 
 // ====== CONTROLES DE ROTACIÓN ======
 let isDragging = false;
@@ -467,115 +619,4 @@ function updateCandles() {
         flames[i * 2 + 1].scale.set(flicker * 0.9, flicker * 1.1, flicker * 0.9);
         
         if (consumed > candle.userData.originalHeight * 0.1 && Math.random() < 0.02) {
-          createWaxDrip(candle, i);
-        }
-      }
-    } else {
-      candle.scale.y = 1;
-      candle.position.y = candlePositions[i].y + candle.userData.originalHeight / 2 + 0.1;
-      flames[i * 2].visible = false;
-      flames[i * 2 + 1].visible = false;
-    }
-  });
-}
-
-function createWaxDrip(candle, idx) {
-  const dripGeometry = new THREE.SphereGeometry(0.08, 8, 8);
-  const drip = new THREE.Mesh(dripGeometry, dripMaterial);
-  const offsetX = (Math.random() - 0.5) * 0.3;
-  drip.position.set(
-    candle.position.x + offsetX,
-    candle.position.y + candle.userData.currentHeight / 2,
-    candle.position.z + 0.25
-  );
-  drip.userData = {
-    velocity: 0,
-    startY: drip.position.y,
-    life: 0
-  };
-  menorahGroup.add(drip);
-  waxDrips.push(drip);
-}
-
-function updateWaxDrips() {
-  for (let i = waxDrips.length - 1; i >= 0; i--) {
-    const drip = waxDrips[i];
-    drip.userData.velocity += 0.001;
-    drip.position.y -= drip.userData.velocity;
-    drip.userData.life++;
-    
-    if (drip.userData.life > 100) {
-      menorahGroup.remove(drip);
-      waxDrips.splice(i, 1);
-    }
-  }
-}
-
-// ====== INICIALIZACIÓN ======
-function init() {
-  const saved = loadCandleStates();
-  if (saved) {
-    candleStates = saved.candleStates;
-    currentNight = saved.currentNight || 1;
-    litCandles.clear();
-    candleStates.forEach(state => {
-      if (state.litAt && !state.consumed) {
-        litCandles.add(state.idx);
-      }
-    });
-  } else {
-    initCandleStates();
-    litCandles.clear();
-    litCandles.add(4);
-    candleStates[4].litAt = Date.now();
-  }
-  
-  document.getElementById('night-indicator').textContent = 'Noche ' + currentNight;
-}
-
-init();
-
-// ====== ANIMACIÓN ======
-function animate() {
-  requestAnimationFrame(animate);
-  
-  updateCandles();
-  updateWaxDrips();
-  
-  if (!isDragging) {
-    rotationY += 0.002;
-  }
-  
-  menorahGroup.rotation.y = rotationY;
-  menorahGroup.rotation.x = rotationX;
-  
-  renderer.render(scene, camera);
-}
-
-animate();
-
-// Resize
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// Sincronización con el 2D cada 5 segundos
-setInterval(() => {
-  const saved = loadCandleStates();
-  if (saved && saved.currentNight !== currentNight) {
-    currentNight = saved.currentNight;
-    candleStates = saved.candleStates;
-    litCandles.clear();
-    candleStates.forEach(state => {
-      if (state.litAt && !state.consumed) {
-        litCandles.add(state.idx);
-      }
-    });
-    document.getElementById('night-indicator').textContent = 'Noche ' + currentNight;
-  }
-}, 5000);
-</script>
-</body>
-</html>
+        
