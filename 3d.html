@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="theme-color" content="#0a1628">
+<title>Janucá 3D - Candelabro</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    background: linear-gradient(135deg, #0a1628 0%, #132240 60%, #1e3c72 100%);
+    font-family: 'Georgia', serif;
+    color: #e8eef7;
+    touch-action: none;
+  }
+  #canvas-container {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+  #back-btn {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 100;
+    background: rgba(19, 34, 64, 0.85);
+    border: 1px solid rgba(232, 197, 71, 0.4);
+    color: #e8c547;
+    padding: 10px 18px;
+    border-radius: 22px;
+    font-size: 0.85em;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(4px);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  #back-btn:hover {
+    background: rgba(232, 197, 71, 0.15);
+    transform: translateY(-1px);
+  }
+  #night-indicator {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    background: rgba(19, 34, 64, 0.85);
+    border: 1px solid rgba(232, 197, 71, 0.4);
+    color: #e8c547;
+    padding: 10px 18px;
+    border-radius: 22px;
+    font-size: 0.85em;
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  #info {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(232, 197, 71, 0.6);
+    font-size: 0.75em;
+    font-style: italic;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+    padding: 0 12px;
+    max-width: 90%;
+  }
+  #toast3d {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-140%);
+    max-width: 90%;
+    width: 90%;
+    background: #132240;
+    border: 1px solid rgba(232, 197, 71, 0.4);
+    border-radius: 12px;
+    color: #e8eef7;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.88em;
+    padding: 14px 18px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .4s cubic-bezier(.2,.9,.3,1.2), opacity .4s;
+  }
+  #toast3d.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #toast3d.warning { border-color: rgba(224, 138, 122, 0.6); }
+  #toast3d.success { border-color: rgba(126, 200, 160, 0.6); }
+</style>
+</head>
+<body>
+
+<a href="index.html" id="back-btn">← Volver al menú</a>
+<div id="night-indicator">Noche 1</div>
+<div id="canvas-container"></div>
+<div id="info">Arrastra para rotar · Rueda para zoom · Toca una vela para encenderla</div>
+<div id="toast3d"></div>
+
+<script type="module">
+import * as THREE from './lib/threejs/three.module.js';
+
+// ====== CONFIGURACIÓN COMPARTIDA CON EL 2D ======
+const STORAGE_KEY = 'hanukkah_candle_states';
+const BURN_DURATION_REAL = 4 * 60 * 60 * 1000;
+const BURN_DURATION_DEMO = 3 * 60 * 1000;
+const RESET_BEFORE = 60 * 60 * 1000;
+
+// Detectar modo demo
+const urlParams = new URLSearchParams(window.location.search);
+let demoMode = urlParams.get('demo') === '1' || localStorage.getItem('hanukkah_demo') === 'true';
+
+function getBurnDuration() {
+  return demoMode ? BURN_DURATION_DEMO : BURN_DURATION_REAL;
+}
+
+// ====== ORDEN CEREMONIAL ======
+function getCandleOrderForNight(n) {
+  const allPositions = [0, 1, 2, 3, 5, 6, 7, 8];
+  const activeCandles = allPositions.slice(8 - n);
+  return [4, ...activeCandles];
+}
+
+function getNextCandleToLight(night, litSet) {
+  const order = getCandleOrderForNight(night);
+  for (let i = 0; i < order.length; i++) {
+    if (!litSet.has(order[i])) return order[i];
+  }
+  return -1;
+}
+
+// ====== ESTADO COMPARTIDO ======
+let candleStates = [];
+let currentNight = 1;
+let litCandles = new Set();
+
+function initCandleStates() {
+  candleStates = [];
+  for (let i = 0; i < 9; i++) {
+    candleStates.push({ idx: i, litAt: null, consumed: false });
+  }
+}
+
+function saveCandleStates() {
+  const state = {
+    candleStates: candleStates,
+    currentNight: currentNight,
+    savedAt: Date.now()
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (demoMode) localStorage.setItem('hanukkah_demo', 'true');
+}
+
+function loadCandleStates() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) return null;
+  try { return JSON.parse(saved); } catch (e) { return null; }
+}
+
+function clearCandleStates() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+// ====== TOAST ======
+let toastTimer = null;
+function showToast(msg, tipo) {
+  const t = document.getElementById('toast3d');
+  t.textContent = msg;
+  t.className = 'show ' + (tipo || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3200);
+}
+
+// ====== ESCENA 3D ======
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+container.appendChild(renderer.domElement);
+
+camera.position.set(0, 8, 22);
+camera.lookAt(0, 2, 0);
+
+// Luces
+const ambientLight = new THREE.AmbientLight(0x404060, 0.5);
+scene.add(ambientLight);
+
+const pointLight = new THREE.PointLight(0xffd700, 1.2, 50);
+pointLight.position.set(0, 10, 5);
+scene.add(pointLight);
+
+const pointLight2 = new THREE.PointLight(0xff9800, 0.8, 30);
+pointLight2.position.set(0, 5, -5);
+scene.add(pointLight2);
+
+// Materiales
+const goldMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe8c547, metalness: 0.8, roughness: 0.3,
+  emissive: 0x3a2a00, emissiveIntensity: 0.2
+});
+
+const candleMaterial = new THREE.MeshStandardMaterial({
+  color: 0xf5f5f5, roughness: 0.7, metalness: 0.1
+});
+
+const flameMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffeb3b, transparent: true, opacity: 0.9
+});
+
+const flameInnerMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff, transparent: true, opacity: 0.95
+});
+
+const dripMaterial = new THREE.MeshStandardMaterial({
+  color: 0xf0f0f0, roughness: 0.5, metalness: 0.1
+});
+
+// ====== CREAR CANDELABRO ======
+const menorahGroup = new THREE.Group();
+
+// Base
+const baseGeometry = new THREE.CylinderGeometry(3, 3.5, 0.5, 32);
+const base = new THREE.Mesh(baseGeometry, goldMaterial);
+base.position.y = 0;
+menorahGroup.add(base);
+
+const plateGeometry = new THREE.CylinderGeometry(4, 4, 0.3, 32);
+const plate = new THREE.Mesh(plateGeometry, goldMaterial);
+plate.position.y = -0.3;
+menorahGroup.add(plate);
+
+// Tronco central
+const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.3, 6, 16);
+const trunk = new THREE.Mesh(trunkGeometry, goldMaterial);
+trunk.position.y = 3.25;
+menorahGroup.add(trunk);
+
+// Posiciones de las 9 velas
+const candlePositions = [
+  { x: -6, y: 2 },
+  { x: -4.5, y: 2.5 },
+  { x: -3, y: 3 },
+  { x: -1.5, y: 3.5 },
+  { x: 0, y: 4.5 },   // Shamash
+  { x: 1.5, y: 3.5 },
+  { x: 3, y: 3 },
+  { x: 4.5, y: 2.5 },
+  { x: 6, y: 2 }
+];
+
+const candles = [];
+const flames = [];
+const waxDrips = [];
+
+candlePositions.forEach((pos, i) => {
+  // Brazo curvo
+  const armLength = Math.abs(pos.x) * 0.8;
+  const armGeometry = new THREE.CylinderGeometry(0.15, 0.15, armLength, 8);
+  const arm = new THREE.Mesh(armGeometry, goldMaterial);
+  arm.position.set(pos.x / 2, pos.y - 0.5, 0);
+  arm.rotation.z = pos.x > 0 ? -Math.PI / 6 : Math.PI / 6;
+  menorahGroup.add(arm);
+
+  // Portavelas
+  const holderGeometry = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 16);
+  const holder = new THREE.Mesh(holderGeometry, goldMaterial);
+  holder.position.set(pos.x, pos.y, 0);
+  menorahGroup.add(holder);
+
+  // Vela
+  const candleHeight = i === 4 ? 3.5 : 2.5;
+  const candleGeometry = new THREE.CylinderGeometry(0.25, 0.25, candleHeight, 16);
+  const candle = new THREE.Mesh(candleGeometry, candleMaterial);
+  candle.position.set(pos.x, pos.y + candleHeight / 2 + 0.1, 0);
+  candle.userData = {
+    idx: i,
+    originalHeight: candleHeight,
+    currentHeight: candleHeight,
+    litAt: null,
+    consumed: false
+  };
+  menorahGroup.add(candle);
+  candles.push(candle);
+
+  // Llama exterior
+  const flameGeometry = new THREE.SphereGeometry(0.3, 16, 16);
+  flameGeometry.scale(1, 1.8, 1);
+  const flame = new THREE.Mesh(flameGeometry, flameMaterial);
+  flame.position.set(pos.x, pos.y + candleHeight + 0.5, 0);
+  flame.visible = false;
+  menorahGroup.add(flame);
+  flames.push(flame);
+
+  // Llama interior
+  const innerFlameGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+  innerFlameGeometry.scale(1, 1.5, 1);
+  const innerFlame = new THREE.Mesh(innerFlameGeometry, flameInnerMaterial);
+  innerFlame.position.set(pos.x, pos.y + candleHeight + 0.5, 0);
+  innerFlame.visible = false;
+  menorahGroup.add(innerFlame);
+  flames.push(innerFlame);
+});
+
+scene.add(menorahGroup);
+
+// ====== CONTROLES DE ROTACIÓN ======
+let isDragging = false;
+let previousMousePosition = { x: 0, y: 0 };
+let rotationY = 0;
+let rotationX = 0.3;
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const deltaMove = {
+    x: e.clientX - previousMousePosition.x,
+    y: e.clientY - previousMousePosition.y
+  };
+  rotationY += deltaMove.x * 0.01;
+  rotationX += deltaMove.y * 0.01;
+  rotationX = Math.max(-1, Math.min(1, rotationX));
+  previousMousePosition = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+renderer.domElement.addEventListener('mouseleave', () => isDragging = false);
+
+renderer.domElement.addEventListener('touchstart', (e) => {
+  isDragging = true;
+  previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+});
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (!isDragging) return;
+  const deltaMove = {
+    x: e.touches[0].clientX - previousMousePosition.x,
+    y: e.touches[0].clientY - previousMousePosition.y
+  };
+  rotationY += deltaMove.x * 0.01;
+  rotationX += deltaMove.y * 0.01;
+  rotationX = Math.max(-1, Math.min(1, rotationX));
+  previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+});
+renderer.domElement.addEventListener('touchend', () => isDragging = false);
+
+renderer.domElement.addEventListener('wheel', (e) => {
+  camera.position.z += e.deltaY * 0.01;
+  camera.position.z = Math.max(10, Math.min(30, camera.position.z));
+});
+
+// ====== RAYCASTER PARA DETECTAR CLIC EN VELAS ======
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function onCandleClick(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const clientX = event.clientX || (event.changedTouches && event.changedTouches[0].clientX);
+  const clientY = event.clientY || (event.changedTouches && event.changedTouches[0].clientY);
+  if (clientX === undefined) return;
+  
+  mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObjects(candles);
+  
+  if (intersects.length > 0) {
+    const candle = intersects[0].object;
+    const idx = candle.userData.idx;
+    lightCandle(idx);
+  }
+}
+
+renderer.domElement.addEventListener('click', onCandleClick);
+renderer.domElement.addEventListener('touchend', (e) => {
+  if (!isDragging) onCandleClick(e);
+});
+
+// ====== LÓGICA DE ENCENDIDO ======
+function lightCandle(idx) {
+  if (litCandles.has(idx)) return;
+  
+  const next = getNextCandleToLight(currentNight, litCandles);
+  
+  if (next === -1) {
+    showToast('Ya encendiste todas las velas de esta noche', 'warning');
+    return;
+  }
+  
+  if (idx !== next) {
+    const isShamash = (next === 4);
+    const msg = isShamash
+      ? '⚠️ Primero enciende el Shamash (vela central).'
+      : '⚠️ Orden incorrecto. Enciende primero la vela resaltada.';
+    showToast(msg, 'warning');
+    highlightCandle(next);
+    return;
+  }
+  
+  litCandles.add(idx);
+  candleStates[idx].litAt = Date.now();
+  candleStates[idx].consumed = false;
+  saveCandleStates();
+  
+  if (litCandles.size - 1 >= currentNight) {
+    showToast('¡Felicidades! Velas encendidas correctamente 🕎✨', 'success');
+  }
+}
+
+function highlightCandle(idx) {
+  const candle = candles[idx];
+  const originalMaterial = candle.material;
+  candle.material = new THREE.MeshStandardMaterial({
+    color: 0xe8c547, roughness: 0.5, metalness: 0.3,
+    emissive: 0xe8c547, emissiveIntensity: 0.5
+  });
+  setTimeout(() => {
+    candle.material = originalMaterial;
+  }, 2500);
+}
+
+// ====== CONSUMO Y GOTAS ======
+function updateCandles() {
+  const now = Date.now();
+  const burn = getBurnDuration();
+  
+  candles.forEach((candle, i) => {
+    const state = candleStates[i];
+    const isLit = state && state.litAt !== null && !state.consumed;
+    
+    if (isLit) {
+      const elapsed = now - state.litAt;
+      const progress = Math.min(elapsed / burn, 1);
+      
+      if (progress >= 1) {
+        state.consumed = true;
+        state.litAt = null;
+        litCandles.delete(i);
+        flames[i * 2].visible = false;
+        flames[i * 2 + 1].visible = false;
+        saveCandleStates();
+      } else {
+        const maxConsumption = candle.userData.originalHeight * 0.3;
+        const consumed = (elapsed / burn) * maxConsumption;
+        candle.userData.currentHeight = candle.userData.originalHeight - consumed;
+        
+        candle.scale.y = candle.userData.currentHeight / candle.userData.originalHeight;
+        candle.position.y = candlePositions[i].y + candle.userData.currentHeight / 2 + 0.1;
+        
+        flames[i * 2].visible = true;
+        flames[i * 2 + 1].visible = true;
+        flames[i * 2].position.y = candlePositions[i].y + candle.userData.currentHeight + 0.5;
+        flames[i * 2 + 1].position.y = candlePositions[i].y + candle.userData.currentHeight + 0.5;
+        
+        const flicker = 1 + Math.sin(now * 0.01 + i) * 0.1;
+        flames[i * 2].scale.set(flicker, flicker, flicker);
+        flames[i * 2 + 1].scale.set(flicker * 0.9, flicker * 1.1, flicker * 0.9);
+        
+        if (consumed > candle.userData.originalHeight * 0.1 && Math.random() < 0.02) {
+          createWaxDrip(candle, i);
+        }
+      }
+    } else {
+      candle.scale.y = 1;
+      candle.position.y = candlePositions[i].y + candle.userData.originalHeight / 2 + 0.1;
+      flames[i * 2].visible = false;
+      flames[i * 2 + 1].visible = false;
+    }
+  });
+}
+
+function createWaxDrip(candle, idx) {
+  const dripGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+  const drip = new THREE.Mesh(dripGeometry, dripMaterial);
+  const offsetX = (Math.random() - 0.5) * 0.3;
+  drip.position.set(
+    candle.position.x + offsetX,
+    candle.position.y + candle.userData.currentHeight / 2,
+    candle.position.z + 0.25
+  );
+  drip.userData = {
+    velocity: 0,
+    startY: drip.position.y,
+    life: 0
+  };
+  menorahGroup.add(drip);
+  waxDrips.push(drip);
+}
+
+function updateWaxDrips() {
+  for (let i = waxDrips.length - 1; i >= 0; i--) {
+    const drip = waxDrips[i];
+    drip.userData.velocity += 0.001;
+    drip.position.y -= drip.userData.velocity;
+    drip.userData.life++;
+    
+    if (drip.userData.life > 100) {
+      menorahGroup.remove(drip);
+      waxDrips.splice(i, 1);
+    }
+  }
+}
+
+// ====== INICIALIZACIÓN ======
+function init() {
+  const saved = loadCandleStates();
+  if (saved) {
+    candleStates = saved.candleStates;
+    currentNight = saved.currentNight || 1;
+    litCandles.clear();
+    candleStates.forEach(state => {
+      if (state.litAt && !state.consumed) {
+        litCandles.add(state.idx);
+      }
+    });
+  } else {
+    initCandleStates();
+    litCandles.clear();
+    litCandles.add(4);
+    candleStates[4].litAt = Date.now();
+  }
+  
+  document.getElementById('night-indicator').textContent = 'Noche ' + currentNight;
+}
+
+init();
+
+// ====== ANIMACIÓN ======
+function animate() {
+  requestAnimationFrame(animate);
+  
+  updateCandles();
+  updateWaxDrips();
+  
+  if (!isDragging) {
+    rotationY += 0.002;
+  }
+  
+  menorahGroup.rotation.y = rotationY;
+  menorahGroup.rotation.x = rotationX;
+  
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Sincronización con el 2D cada 5 segundos
+setInterval(() => {
+  const saved = loadCandleStates();
+  if (saved && saved.currentNight !== currentNight) {
+    currentNight = saved.currentNight;
+    candleStates = saved.candleStates;
+    litCandles.clear();
+    candleStates.forEach(state => {
+      if (state.litAt && !state.consumed) {
+        litCandles.add(state.idx);
+      }
+    });
+    document.getElementById('night-indicator').textContent = 'Noche ' + currentNight;
+  }
+}, 5000);
+</script>
+</body>
+</html>
