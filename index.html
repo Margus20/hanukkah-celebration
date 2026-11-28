@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="theme-color" content="#0a1628">
 <title data-i18n="title">Janucá - Festival de las Luces</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,33 +21,37 @@
   <div class="status-bar" id="statusBar" data-i18n="status_wait">Espera...</div>
 
   <div class="location">
-    <label data-i18n="city_label">País / Ciudad: </label>
-    <select id="citySelect" onchange="onCityChange()">
-      <option value="caracas">Venezuela - Caracas</option>
-      <option value="cumana">Venezuela - Cumaná</option>
-      <option value="maracaibo">Venezuela - Maracaibo</option>
-      <option value="valencia">Venezuela - Valencia</option>
-      <option value="bogota">Colombia - Bogotá</option>
-      <option value="lima">Perú - Lima</option>
-      <option value="buenosaires">Argentina - Buenos Aires</option>
-      <option value="santiago">Chile - Santiago</option>
-      <option value="mexico">México - CDMX</option>
-      <option value="madrid">España - Madrid</option>
-      <option value="nyc">EE.UU. - Nueva York</option>
-      <option value="jerusalen">Israel - Jerusalem</option>
-      <option value="custom">📍 GPS</option>
-    </select>
+    <div class="loc-group">
+      <label data-i18n="city_label">País / Ciudad:</label>
+      <select id="citySelect" onchange="onCityChange()">
+        <option value="caracas">Venezuela - Caracas</option>
+        <option value="cumana">Venezuela - Cumaná</option>
+        <option value="maracaibo">Venezuela - Maracaibo</option>
+        <option value="valencia">Venezuela - Valencia</option>
+        <option value="bogota">Colombia - Bogotá</option>
+        <option value="lima">Perú - Lima</option>
+        <option value="buenosaires">Argentina - Buenos Aires</option>
+        <option value="santiago">Chile - Santiago</option>
+        <option value="mexico">México - CDMX</option>
+        <option value="madrid">España - Madrid</option>
+        <option value="nyc">EE.UU. - Nueva York</option>
+        <option value="jerusalen">Israel - Jerusalem</option>
+        <option value="custom">📍 GPS</option>
+      </select>
+    </div>
     
     <div class="lang-toggle">
-      <button id="btn-es" class="lang-btn" onclick="setLanguage('es')" title="Español">🇪🇸</button>
-      <button id="btn-en" class="lang-btn" onclick="setLanguage('en')" title="English">🇬🇧</button>
+      <button id="btn-es" class="lang-btn" onclick="setLanguage('es')" title="Español" aria-label="Español">🇪🇸</button>
+      <button id="btn-en" class="lang-btn" onclick="setLanguage('en')" title="English" aria-label="English">🇬🇧</button>
     </div>
 
-    <label data-i18n="mode_label">Modo: </label>
-    <select id="modeSelect" onchange="recompute()">
-      <option value="diáspora">Diáspora (18 min)</option>
-      <option value="israel">Israel (40 min)</option>
-    </select>
+    <div class="loc-group">
+      <label data-i18n="mode_label">Modo:</label>
+      <select id="modeSelect" onchange="recompute()">
+        <option value="diáspora">Diáspora (18 min)</option>
+        <option value="israel">Israel (40 min)</option>
+      </select>
+    </div>
   </div>
 
   <div class="controls">
@@ -60,7 +65,7 @@
   <div id="guideBox" data-i18n="guide_default">Selecciona un día o usa la guía para aprender a encender las velas.</div>
 
   <div class="menorah-container" id="menorahContainer">
-    <svg id="menorahSVG" viewBox="0 0 700 450" xmlns="http://www.w3.org/2000/svg">
+    <svg id="menorahSVG" viewBox="0 0 700 450" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Candelabro de Janucá">
       <defs>
         <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" style="stop-color:#e8c547"/><stop offset="50%" style="stop-color:#c9a227"/><stop offset="100%" style="stop-color:#8b6914"/>
@@ -91,6 +96,7 @@
     </svg>
   </div>
   <p class="menorah-tip" data-i18n="menorah_tip">Toca cualquier vela para encenderla</p>
+  <a href="3d.html" class="view-3d-link" data-i18n="view_3d">Ver candelabro en 3D →</a>
 
   <div class="panel">
     <h2 data-i18n="blessings_title">Bendiciones del encendido</h2>
@@ -118,22 +124,22 @@
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="alert" aria-live="polite"></div>
 
-<div id="donateModal" class="modal-overlay" onclick="closeDonateModal(event)">
+<div id="donateModal" class="modal-overlay" onclick="closeDonateModal(event)" role="dialog" aria-modal="true">
   <div class="modal-content" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeDonateModal()">&times;</button>
+    <button class="modal-close" onclick="closeDonateModal()" aria-label="Cerrar">&times;</button>
     <h3 data-i18n="donate_title">Tzedaká · Apoyar este proyecto</h3>
     <p data-i18n="donate_desc">Tu contribución voluntaria ayuda a mantener y mejorar esta herramienta educativa y espiritual.</p>
     <div class="donate-method">
       <h4 data-i18n="kofi_title">☕ Ko-fi</h4>
       <p data-i18n="kofi_desc">Apoya este proyecto con una donación segura y voluntaria:</p>
-      <a href="https://ko-fi.com/mar_gus" target="_blank" class="btn btn-primary btn-sm" style="text-decoration: none; display: inline-block; width: auto; padding: 10px 24px; margin-top: 8px;" data-i18n="kofi_btn">☕ Invítame un café en Ko-fi</a>
+      <a href="https://ko-fi.com/mar_gus" target="_blank" rel="noopener" class="btn btn-primary btn-sm" data-i18n="kofi_btn">☕ Invítame un café en Ko-fi</a>
     </div>
     <div class="donate-method">
       <h4 data-i18n="binance_title">🪙 Binance Pay (QR)</h4>
       <p data-i18n="binance_desc">Escanea con la app de Binance para pagar:</p>
-      <img class="qr-img" src="https://raw.githubusercontent.com/Margus20/decoracion-navidad/main/img/binance_pay_qr.png" alt="QR Binance Pay">
+      <img class="qr-img" src="https://raw.githubusercontent.com/Margus20/decoracion-navidad/main/img/binance_pay_qr.png" alt="QR Binance Pay" loading="lazy">
       <p class="note" data-i18n="binance_note">Red: BNB Smart Chain (BEP20) · USDT o BNB</p>
     </div>
   </div>
