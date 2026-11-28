@@ -1,4 +1,4 @@
-// ====== MENORÁ SVG CON CONSUMO REALISTA, PERSISTENCIA Y BILINGÜE ======
+// ====== MENORÁ SVG CON CONSUMO REALISTA, PERSISTENCIA, BILINGÜE Y ORDEN CEREMONIAL ======
 
 const svg = document.getElementById('menorahSVG');
 const candlesGroup = document.getElementById('candles');
@@ -14,8 +14,54 @@ let flameAnimations = [];
 // ====== ESTADO INDIVIDUAL DE CADA VELA ======
 let candleStates = [];
 const STORAGE_KEY = 'hanukkah_candle_states';
-const BURN_DURATION = 4 * 60 * 60 * 1000; // 4 horas
-const RESET_BEFORE = 60 * 60 * 1000; // 1 hora antes del próximo encendido
+const BURN_DURATION_REAL = 4 * 60 * 60 * 1000; // 4 horas en modo real
+const BURN_DURATION_DEMO = 3 * 60 * 1000;      // 3 minutos en modo demo (acelerado)
+const RESET_BEFORE = 60 * 60 * 1000;           // 1 hora antes del próximo encendido
+
+// Devuelve la duración según el modo activo
+function getBurnDuration() {
+  return (typeof demoMode !== 'undefined' && demoMode) ? BURN_DURATION_DEMO : BURN_DURATION_REAL;
+}
+
+// ====== ORDEN CEREMONIAL EXACTO (Halajá) ======
+// Regla: Se colocan de derecha a izquierda, se encienden de izquierda a derecha 
+// (de la más nueva a la más vieja). El Shamash (índice 4) siempre va primero.
+// Posiciones en la fila: 0,1,2,3 (izquierda) y 5,6,7,8 (derecha).
+
+function getCandleOrderForNight(n) {
+  // Lista de todas las velas en orden físico de izquierda a derecha (sin el Shamash)
+  const allPositions = [0, 1, 2, 3, 5, 6, 7, 8];
+  
+  // Para la noche n, las velas activas son las últimas n de esta lista.
+  // Noche 1: [8]
+  // Noche 2: [7, 8]
+  // Noche 3: [6, 7, 8]
+  // Noche 8: [0, 1, 2, 3, 5, 6, 7, 8]
+  const activeCandles = allPositions.slice(8 - n);
+  
+  // El orden de encendido es: Shamash (4) primero, luego las activas de izquierda a derecha.
+  return [4, ...activeCandles];
+}
+
+// Devuelve el índice de la siguiente vela que debe encenderse
+function getNextCandleToLight() {
+  const order = getCandleOrderForNight(currentNight);
+  for (let i = 0; i < order.length; i++) {
+    if (!litCandles.has(order[i])) {
+      return order[i];
+    }
+  }
+  return -1; // Todas encendidas
+}
+
+// Verifica si una vela puede encenderse en este momento
+function canLightCandle(idx) {
+  if (litCandles.has(idx)) return { allowed: false, reason: 'already_lit' };
+  const next = getNextCandleToLight();
+  if (next === -1) return { allowed: false, reason: 'all_lit' };
+  if (idx !== next) return { allowed: false, reason: 'wrong_order', correct: next };
+  return { allowed: true };
+}
 
 function initCandleStates() {
   candleStates = [];
@@ -52,12 +98,13 @@ function clearCandleStates() {
 // ====== CONSUMO Y APAGADO AUTOMÁTICO ======
 function updateCandleConsumption() {
   const now = Date.now();
+  const burn = getBurnDuration();
   let changed = false;
-  
+
   candleStates.forEach(state => {
     if (state.litAt && !state.consumed) {
       const elapsed = now - state.litAt;
-      if (elapsed >= BURN_DURATION) {
+      if (elapsed >= burn) {
         state.consumed = true;
         state.litAt = null;
         litCandles.delete(state.idx);
@@ -65,7 +112,7 @@ function updateCandleConsumption() {
       }
     }
   });
-  
+
   if (changed) {
     updateMenorah();
     saveCandleStates();
@@ -74,15 +121,16 @@ function updateCandleConsumption() {
 
 // ====== RESTABLECIMIENTO AUTOMÁTICO ======
 function checkAndResetForNextNight() {
+  if (typeof demoMode !== 'undefined' && demoMode) return;
   const nextNight = currentNight + 1;
   if (nextNight > 8) return;
-  
+
   const nextLightingTime = lightingTime(nextNight);
   if (!nextLightingTime) return;
-  
+
   const now = Date.now();
   const timeUntilNext = nextLightingTime.getTime() - now;
-  
+
   if (timeUntilNext <= RESET_BEFORE && timeUntilNext > 0) {
     resetAllCandles();
   }
@@ -127,21 +175,21 @@ function drawHolders() {
 function drawCandles() {
   candlesGroup.innerHTML = '';
   const now = Date.now();
-  
+  const burn = getBurnDuration();
+
   WICK_POSITIONS.forEach((pos, i) => {
     const state = candleStates[i];
     const isShamash = (i === 4);
     const isLit = state && state.litAt !== null && !state.consumed;
     const length = isShamash ? SHAMASH_LENGTH : CANDLE_LENGTH;
-    
-    // Consumo progresivo basado en tiempo real
+
     let consumed = 0;
     if (isLit && state.litAt) {
       const elapsed = now - state.litAt;
-      const maxConsumption = length * 0.3; // máximo 30% de la vela
-      consumed = Math.min((elapsed / BURN_DURATION) * maxConsumption, maxConsumption);
+      const maxConsumption = length * 0.3;
+      consumed = Math.min((elapsed / burn) * maxConsumption, maxConsumption);
     }
-    
+
     const actualLength = length - consumed;
     const topY = pos.y - actualLength;
 
@@ -156,7 +204,6 @@ function drawCandles() {
     candle.style.cursor = 'pointer';
     candlesGroup.appendChild(candle);
 
-    // Mecha
     const wick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     wick.setAttribute('x1', pos.x);
     wick.setAttribute('y1', topY);
@@ -166,8 +213,7 @@ function drawCandles() {
     wick.setAttribute('stroke-width', 2);
     wick.setAttribute('data-idx', i);
     candlesGroup.appendChild(wick);
-    
-    // Gotas de cera si está consumida más del 10%
+
     if (isLit && consumed > length * 0.1) {
       addWaxDrips(pos.x, topY, consumed);
     }
@@ -196,13 +242,14 @@ function drawFlame(pos, idx) {
   const state = candleStates[idx];
   const isLit = state && state.litAt !== null && !state.consumed;
   if (!isLit) return null;
-  
+
   const isShamash = (idx === 4);
   const length = isShamash ? SHAMASH_LENGTH : CANDLE_LENGTH;
   const now = Date.now();
+  const burn = getBurnDuration();
   const elapsed = state.litAt ? now - state.litAt : 0;
   const maxConsumption = length * 0.3;
-  const consumed = Math.min((elapsed / BURN_DURATION) * maxConsumption, maxConsumption);
+  const consumed = Math.min((elapsed / burn) * maxConsumption, maxConsumption);
   const actualLength = length - consumed;
   const topY = pos.y - actualLength;
   const flameY = topY - 16;
@@ -261,7 +308,7 @@ function initMenorah() {
   flameAnimations.forEach(interval => clearInterval(interval));
   flameAnimations = [];
   drawHolders();
-  
+
   const saved = loadCandleStates();
   if (saved && saved.currentNight === currentNight) {
     candleStates = saved.candleStates;
@@ -277,9 +324,9 @@ function initMenorah() {
     litCandles.add(4);
     candleStates[4].litAt = Date.now();
   }
-  
+
   checkAndResetForNextNight();
-  
+
   drawCandles();
   flamesGroup.innerHTML = '';
   litCandles.forEach(i => drawFlame(WICK_POSITIONS[i], i));
@@ -293,25 +340,71 @@ function updateMenorah() {
   litCandles.forEach(i => drawFlame(WICK_POSITIONS[i], i));
 }
 
-// ====== ENCENDER VELA ======
+// ====== ENCENDER VELA CON VALIDACIÓN DE ORDEN ======
 function lightCandle(idx) {
   if (litCandles.has(idx)) return;
-  if (litCandles.size - 1 >= currentNight) {
-    showToast(t('toast_max_candles'), 'warning');
+  
+  const check = canLightCandle(idx);
+  
+  if (!check.allowed) {
+    if (check.reason === 'all_lit') {
+      showToast(t('toast_max_candles'), 'warning');
+    } else if (check.reason === 'wrong_order') {
+      const correctPos = WICK_POSITIONS[check.correct];
+      const isShamash = (check.correct === 4);
+      let msg;
+      if (currentLang === 'en') {
+        msg = isShamash 
+          ? '⚠️ First, light the Shamash (center candle).' 
+          : '⚠️ Wrong order. Light the highlighted candle first.';
+      } else {
+        msg = isShamash 
+          ? '⚠️ Primero enciende el Shamash (vela central).' 
+          : '⚠️ Orden incorrecto. Enciende primero la vela resaltada.';
+      }
+      showToast(msg, 'warning');
+      highlightCandle(check.correct);
+      setTimeout(() => clearHighlight(), 2500);
+    }
     return;
   }
-  
+
   litCandles.add(idx);
   candleStates[idx].litAt = Date.now();
   candleStates[idx].consumed = false;
-  
+
   updateMenorah();
   saveCandleStates();
-  
+
   if (litCandles.size - 1 >= currentNight) {
     showToast(t('toast_success'), 'success');
   }
   if (guideActive) { clearHighlight(); nextGuideStep(); }
+}
+
+// Resaltar la vela correcta con un brillo dorado
+function highlightCandle(idx) {
+  clearHighlight();
+  const pos = WICK_POSITIONS[idx];
+  const isShamash = (idx === 4);
+  const length = isShamash ? SHAMASH_LENGTH : CANDLE_LENGTH;
+  const topY = pos.y - length;
+  
+  const hl = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  hl.setAttribute('x', pos.x - 14);
+  hl.setAttribute('y', topY - 8);
+  hl.setAttribute('width', 28);
+  hl.setAttribute('height', length + 16);
+  hl.setAttribute('fill', 'rgba(232, 197, 71, 0.25)');
+  hl.setAttribute('stroke', '#e8c547');
+  hl.setAttribute('stroke-width', '2.5');
+  hl.setAttribute('rx', 6);
+  hl.setAttribute('class', 'candle-highlight');
+  candlesGroup.appendChild(hl);
+}
+
+function clearHighlight() {
+  document.querySelectorAll('.candle-highlight').forEach(h => h.remove());
 }
 
 function handleCandleTap(e) {
@@ -335,26 +428,31 @@ function resetCandles() {
   guideActive = false;
 }
 
-// ====== MODO AUTOMÁTICO ======
+// ====== MODO AUTOMÁTICO (respeta el orden ceremonial) ======
 async function autoLight() {
   resetCandles();
-  const order = candleOrderForNight(currentNight);
+  const order = getCandleOrderForNight(currentNight);
   document.getElementById('autoBtn').disabled = true;
-  document.getElementById('guideBox').textContent = currentLang === 'en' ? 'Auto mode: lighting...' : 'Modo automático: encendiendo...';
-  
+  document.getElementById('guideBox').textContent = currentLang === 'en' ? 'Auto mode: lighting in ceremonial order...' : 'Modo automático: encendiendo en orden ceremonial...';
+
   for (let i = 0; i < order.length; i++) {
-    const msg = currentLang === 'en' 
-      ? `Auto: lighting candle ${i + 1} of ${order.length}...` 
+    const msg = currentLang === 'en'
+      ? `Auto: lighting candle ${i + 1} of ${order.length}...`
       : `Automático: encendiendo vela ${i + 1} de ${order.length}...`;
     document.getElementById('guideBox').textContent = msg;
     await sleep(500);
-    lightCandle(order[i]);
+    const idx = order[i];
+    litCandles.add(idx);
+    candleStates[idx].litAt = Date.now();
+    candleStates[idx].consumed = false;
+    updateMenorah();
+    saveCandleStates();
     await sleep(400);
   }
-  
-  const finalMsg = currentLang === 'en' 
-    ? `✅ Auto complete! Night ${currentNight} lit 🕎` 
-    : `✅ ¡Automático completado! Noche ${currentNight} encendida 🕎`;
+
+  const finalMsg = currentLang === 'en'
+    ? `✅ Auto complete! Night ${currentNight} lit in ceremonial order 🕎`
+    : `✅ ¡Automático completado! Noche ${currentNight} encendida en orden ceremonial 🕎`;
   document.getElementById('guideBox').textContent = finalMsg;
   document.getElementById('autoBtn').disabled = false;
 }
