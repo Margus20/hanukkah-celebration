@@ -1,12 +1,13 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; overflow: hidden; }
 body {
-  background: linear-gradient(135deg, #0a1628 0%, #132240 60%, #1e3c72 100%);
+  background: radial-gradient(ellipse at 50% 40%, #132240 0%, #0a1628 70%);
   font-family: 'Georgia', serif;
   color: #e8eef7;
   touch-action: none;
 }
 #canvas-container { width: 100vw; height: 100vh; position: relative; }
+
 #back-btn {
   position: fixed; top: 12px; left: 12px; z-index: 100;
   background: rgba(19, 34, 64, 0.85);
@@ -18,6 +19,7 @@ body {
   min-height: 44px; display: flex; align-items: center;
 }
 #back-btn:hover { background: rgba(232, 197, 71, 0.15); transform: translateY(-1px); }
+
 #night-indicator {
   position: fixed; top: 12px; right: 12px;
   background: rgba(19, 34, 64, 0.85);
@@ -26,12 +28,14 @@ body {
   font-size: 0.85em; backdrop-filter: blur(4px);
   z-index: 100; min-height: 44px; display: flex; align-items: center;
 }
+
 #info {
   position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-  color: rgba(232, 197, 71, 0.6); font-size: 0.75em; font-style: italic;
+  color: rgba(232, 197, 71, 0.55); font-size: 0.72em; font-style: italic;
   text-align: center; pointer-events: none; z-index: 10;
   padding: 0 12px; max-width: 90%;
 }
+
 #toast3d {
   position: fixed; top: 70px; left: 50%;
   transform: translateX(-50%) translateY(-140%);
@@ -47,9 +51,49 @@ body {
 #toast3d.show { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
 #toast3d.warning { border-color: rgba(224, 138, 122, 0.6); }
 #toast3d.success { border-color: rgba(126, 200, 160, 0.6); }
+
+/* ====== BOTONES DE CONTROL (rotación / reinicio) ====== */
+#controls3d {
+  position: fixed; bottom: 16px; left: 16px; z-index: 100;
+  display: flex; gap: 10px;
+}
+#controls3d button {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: rgba(19, 34, 64, 0.85);
+  border: 1px solid rgba(232, 197, 71, 0.4);
+  color: #e8c547; font-size: 20px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+  transition: all 0.2s ease;
+}
+#controls3d button:hover { background: rgba(232, 197, 71, 0.15); transform: translateY(-2px); }
+#controls3d button:active { transform: translateY(0); }
+
+/* ====== PANTALLA DE CARGA ====== */
+#loading {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(10, 22, 40, 0.92);
+  border: 1px solid rgba(232, 197, 71, 0.4);
+  border-radius: 16px; padding: 28px 36px;
+  color: #e8c547; font-family: 'Inter', sans-serif;
+  font-size: 0.95em; text-align: center;
+  z-index: 500; backdrop-filter: blur(8px);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+.spinner {
+  width: 44px; height: 44px; margin: 0 auto 14px;
+  border: 3px solid rgba(232, 197, 71, 0.2);
+  border-top-color: #e8c547;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ====== DIAGNÓSTICO ====== */
 #diag {
-  position: fixed; bottom: 40px; left: 8px; right: 8px;
-  max-height: 40vh; overflow-y: auto;
+  position: fixed; bottom: 70px; left: 8px; right: 8px;
+  max-height: 35vh; overflow-y: auto;
   background: rgba(0, 0, 0, 0.85);
   border: 1px solid rgba(255, 80, 80, 0.5);
   border-radius: 8px; padding: 10px;
@@ -62,10 +106,22 @@ body {
 #diag .err { color: #ff6666; font-weight: bold; }
 #diag .warn { color: #ffd700; }
 #diag .info { color: #8ab4f8; }
+
 #diag-toggle {
   position: fixed; bottom: 8px; right: 8px; z-index: 10000;
   background: rgba(255, 80, 80, 0.8); color: #fff;
   border: none; border-radius: 50%;
   width: 40px; height: 40px; font-size: 18px;
   cursor: pointer; font-weight: bold;
+}
+
+/* ====== RESPONSIVE MÓVIL ====== */
+@media (max-width: 480px) {
+  #back-btn { font-size: 0.78em; padding: 8px 14px; top: 8px; left: 8px; }
+  #night-indicator { font-size: 0.78em; padding: 8px 14px; top: 8px; right: 8px; }
+  #info { font-size: 0.65em; bottom: 8px; }
+  #controls3d { bottom: 12px; left: 12px; }
+  #controls3d button { width: 44px; height: 44px; font-size: 18px; }
+  #loading { padding: 20px 24px; font-size: 0.85em; }
+  .spinner { width: 36px; height: 36px; }
 }
