@@ -26,26 +26,30 @@
   } catch (e) { log('❌ Error WebGL: ' + e.message, 'err'); }
 
   // Verificar el archivo de Three.js (ruta relativa desde js/ hacia ../lib/)
-  fetch('../lib/threejs/three.core.js')
+  fetch('../lib/threejs/three.min.js')
     .then(function(r) {
       if (r.ok) {
-        log('✅ three.core.js encontrado (HTTP ' + r.status + ')', 'ok');
+        log('✅ three.min.js encontrado (HTTP ' + r.status + ')', 'ok');
         return r.text();
       } else {
-        log('❌ three.core.js NO encontrado (HTTP ' + r.status + ')', 'err');
-        log('   Ruta: ../lib/threejs/three.core.js', 'warn');
+        log('❌ three.min.js NO encontrado (HTTP ' + r.status + ')', 'err');
+        log('   Ruta: ../lib/threejs/three.min.js', 'warn');
         return null;
       }
     })
     .then(function(text) {
       if (text) {
         log('📄 Tamaño: ' + text.length + ' caracteres', 'info');
+        if (text.indexOf('WebGLRenderer') !== -1) log('✅ Contiene WebGLRenderer', 'ok');
+        else log('❌ NO contiene WebGLRenderer', 'err');
         if (text.indexOf('Scene') !== -1) log('✅ Contiene Scene', 'ok');
         else log('❌ NO contiene Scene', 'err');
+        if (text.indexOf('PerspectiveCamera') !== -1) log('✅ Contiene PerspectiveCamera', 'ok');
+        else log('❌ NO contiene PerspectiveCamera', 'err');
       }
     })
     .catch(function(e) { log('❌ No se pudo cargar: ' + e.message, 'err'); });
 
-  log('⏳ Esperando módulo...', 'info');
+  log('⏳ Esperando carga...', 'info');
   window.__diagLog = log;
 })();
