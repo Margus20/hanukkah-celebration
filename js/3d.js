@@ -1,13 +1,7 @@
-// Importar Three.js desde la carpeta lib (subimos un nivel con ../)
-let THREE;
-try {
-  const mod = await import('../lib/threejs/three.core.js');
-  THREE = mod;
-  if (window.__diagLog) window.__diagLog('✅ THREE importado correctamente', 'ok');
-} catch (err) {
-  if (window.__diagLog) window.__diagLog('❌ FALLÓ IMPORT: ' + err.message, 'err');
-  document.body.innerHTML = '<div style="padding:20px;color:#ff6666;font-family:monospace;"><h2>❌ Error cargando Three.js</h2><p>' + err.message + '</p><p>Ruta: ../lib/threejs/three.core.js</p><a href="index.html" style="color:#e8c547;">← Volver</a></div>';
-  throw err;
+// Three.js ya está cargado globalmente por el script en 3d.html
+if (window.__diagLog) {
+  window.__diagLog('✅ THREE disponible: ' + (typeof THREE), 'ok');
+  window.__diagLog('   WebGLRenderer: ' + (typeof THREE.WebGLRenderer), 'ok');
 }
 
 // ====== CONFIGURACIÓN ======
@@ -138,7 +132,7 @@ function onClick(ev) {
 el.addEventListener('click', onClick);
 el.addEventListener('touchend', e => { if (!isDrag) onClick(e); });
 
-// ====== LÓGICA ======
+// ====== LÓGICA DE ENCENDIDO ======
 function lightCandle(idx) {
   if (litCandles.has(idx)) return;
   const next = getNextCandleToLight(currentNight, litCandles);
@@ -157,7 +151,7 @@ function lightCandle(idx) {
   if (litCandles.size - 1 >= currentNight) showToast('¡Velas encendidas! 🕎✨', 'success');
 }
 
-// ====== CONSUMO ======
+// ====== CONSUMO Y GOTAS ======
 function updateCandles() {
   const now = Date.now(), burn = getBurnDuration();
   candles.forEach((c, i) => {
