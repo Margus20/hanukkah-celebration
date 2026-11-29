@@ -36,8 +36,8 @@ const I18N = {
 };
 
 function getLang() {
-  const raw = (localStorage.getItem('hanukkah_lang') || localStorage.getItem('lang') || 'es').toLowerCase();
-  return raw.indexOf('en') === 0 ? 'en' : 'es';
+  const v = (localStorage.getItem('hanukkah_lang') || 'es').toLowerCase();
+  return v.startsWith('en') ? 'en' : 'es';
 }
 let LANG = getLang();
 function t(key) { return (I18N[LANG] && I18N[LANG][key]) || I18N.es[key]; }
@@ -429,7 +429,7 @@ window.addEventListener('resize', () => {
 
 // ====== CAMBIO DE IDIOMA EN VIVO (desde otra pestaña) ======
 window.addEventListener('storage', (e) => {
-  if (e.key === 'hanukkah_lang' || e.key === 'lang') applyLang();
+  if (e.key === 'hanukkah_lang') applyLang();
 });
 
 // ====== SINCRONIZACIÓN CON EL 2D ======
