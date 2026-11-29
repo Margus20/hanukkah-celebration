@@ -25,31 +25,45 @@
     log(gl ? '✅ WebGL disponible' : '❌ WebGL NO disponible', gl ? 'ok' : 'err');
   } catch (e) { log('❌ Error WebGL: ' + e.message, 'err'); }
 
-  // Verificar el archivo de Three.js (ruta relativa desde js/ hacia ../lib/)
-  fetch('../lib/threejs/three.min.js')
-    .then(function(r) {
-      if (r.ok) {
-        log('✅ three.min.js encontrado (HTTP ' + r.status + ')', 'ok');
-        return r.text();
-      } else {
-        log('❌ three.min.js NO encontrado (HTTP ' + r.status + ')', 'err');
-        log('   Ruta: ../lib/threejs/three.min.js', 'warn');
-        return null;
-      }
-    })
-    .then(function(text) {
-      if (text) {
-        log('📄 Tamaño: ' + text.length + ' caracteres', 'info');
-        if (text.indexOf('WebGLRenderer') !== -1) log('✅ Contiene WebGLRenderer', 'ok');
-        else log('❌ NO contiene WebGLRenderer', 'err');
-        if (text.indexOf('Scene') !== -1) log('✅ Contiene Scene', 'ok');
-        else log('❌ NO contiene Scene', 'err');
-        if (text.indexOf('PerspectiveCamera') !== -1) log('✅ Contiene PerspectiveCamera', 'ok');
-        else log('❌ NO contiene PerspectiveCamera', 'err');
-      }
-    })
-    .catch(function(e) { log('❌ No se pudo cargar: ' + e.message, 'err'); });
+  // Función auxiliar para verificar archivos
+  function checkFile(path, name) {
+    fetch(path)
+      .then(function(r) {
+        if (r.ok) {
+          log('✅ ' + name + ' encontrado (HTTP ' + r.status + ')', 'ok');
+          return r.text();
+        } else {
+          log('❌ ' + name + ' NO encontrado (HTTP ' + r.status + ')', 'err');
+          log('   Ruta: ' + path, 'warn');
+          return null;
+        }
+      })
+      .then(function(text) {
+        if (text) {
+          log('📄 ' + name + ': ' + text.length + ' caracteres', 'info');
+        }
+      })
+      .catch(function(e) { log('❌ Error cargando ' + name + ': ' + e.message, 'err'); });
+  }
 
-  log('⏳ Esperando carga...', 'info');
+  // Verificar Three.js
+  checkFile('../lib/threejs/three.min.js', 'three.min.js');
+
+  // Verificar OrbitControls
+  checkFile('../lib/threejs/OrbitControls.js', 'OrbitControls.js');
+
+  // Verificar RGBELoader
+  checkFile('../lib/threejs/RGBELoader.js', 'RGBELoader.js');
+
+  // Verificar HDR
+  checkFile('../royal_esplanade_2k.hdr', 'HDR (royal_esplanade_2k.hdr)');
+
+  // Verificar texturas de vela
+  checkFile('../Candle_001_basecolor.jpg', 'Textura basecolor');
+  checkFile('../Candle_001_roughness.jpg', 'Textura roughness');
+  checkFile('../Candle_001_normal.jpg', 'Textura normal');
+  checkFile('../Candle_001_ambientOcclusion.jpg', 'Textura AO');
+
+  log('⏳ Esperando carga de recursos...', 'info');
   window.__diagLog = log;
 })();
