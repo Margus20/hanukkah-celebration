@@ -12,8 +12,18 @@
 <a href="index.html" id="back-btn">← Volver al menú</a>
 <div id="night-indicator">Noche 1</div>
 <div id="canvas-container"></div>
-<div id="info">Arrastra para rotar · Rueda para zoom · Toca una vela para encenderla</div>
+<div id="info">Arrastra para rotar · Pellizca para zoom · Toca una vela para encenderla</div>
 <div id="toast3d"></div>
+
+<div id="controls3d">
+  <button id="rotate-btn" title="Pausar/Reanudar rotación">⏸</button>
+  <button id="reset-btn" title="Reiniciar velas">🔄</button>
+</div>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div>Cargando texturas realistas...</div>
+</div>
 
 <div id="diag"></div>
 <button id="diag-toggle" title="Mostrar/ocultar diagnóstico">🔍</button>
@@ -21,10 +31,16 @@
 <!-- 1. Diagnóstico -->
 <script src="js/diag.js"></script>
 
-<!-- 2. Three.js clásico (carga global) -->
+<!-- 2. Three.js clásico -->
 <script src="lib/threejs/three.min.js"></script>
 
-<!-- 3. Lógica principal (sin módulos) -->
+<!-- 3. OrbitControls (control profesional de cámara) -->
+<script src="lib/threejs/OrbitControls.js"></script>
+
+<!-- 4. RGBELoader (para cargar el HDR) -->
+<script src="lib/threejs/RGBELoader.js"></script>
+
+<!-- 5. Lógica principal -->
 <script src="js/3d.js"></script>
 
 </body>
