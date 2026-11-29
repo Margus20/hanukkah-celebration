@@ -15,15 +15,17 @@
 <div id="info">Arrastra para rotar · Rueda para zoom · Toca una vela para encenderla</div>
 <div id="toast3d"></div>
 
-<!-- Panel de diagnóstico -->
 <div id="diag"></div>
 <button id="diag-toggle" title="Mostrar/ocultar diagnóstico">🔍</button>
 
-<!-- 1. Script de diagnóstico (se ejecuta primero) -->
+<!-- 1. Diagnóstico -->
 <script src="js/diag.js"></script>
 
-<!-- 2. Script principal de Three.js (se ejecuta como módulo) -->
-<script type="module" src="js/3d.js"></script>
+<!-- 2. Three.js clásico (carga global) -->
+<script src="lib/threejs/three.min.js"></script>
+
+<!-- 3. Lógica principal (sin módulos) -->
+<script src="js/3d.js"></script>
 
 </body>
 </html>
