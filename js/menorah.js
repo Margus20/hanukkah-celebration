@@ -1,3 +1,40 @@
+// ====== INTERFAZ DE USUARIO (UI) - BILINGÜE ======
+
+// Pinta los botones de las 8 noches y bloquea las que aún no han llegado
+function renderDayTabs(active) {
+  const tabs = document.getElementById('dayTabs');
+  tabs.innerHTML = '';
+  for (let i = 1; i <= 8; i++) {
+    const b = document.createElement('button');
+    b.textContent = t('night_label') + ' ' + i;
+    const locked = !demoMode && i > active;
+    if (locked) b.classList.add('locked');
+    if (i === currentNight) b.classList.add('active');
+    b.onclick = function() {
+      if (locked) {
+        showToast(t('toast_locked'), 'warning');
+        return;
+      }
+      setNight(i, false);
+    };
+    tabs.appendChild(b);
+  }
+}
+
+// Cambiar a una noche concreta: redibuja el SVG con el estado correcto
+function setNight(n, locked) {
+  currentNight = n;
+  initMenorah(); // dibuja portavelas, velas y el Shamash encendido
+  document.getElementById('shehejeianu').style.display = (n === 1) ? 'block' : 'none';
+  const g = document.getElementById('guideBox');
+  if (locked) {
+    g.textContent = tReplace('status_locked', n);
+  } else {
+    g.textContent = tFormat('status_night', { n: n, s: n > 1 ? 's' : '' });
+  }
+  renderDayTabs(currentNight);
+}
+
 // ====== MENORÁ SVG CON CONSUMO REALISTA, PERSISTENCIA, BILINGÜE Y ORDEN CEREMONIAL ======
 
 const svg = document.getElementById('menorahSVG');
@@ -95,6 +132,26 @@ function clearCandleStates() {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+// ====== AJUSTE 1: FUNCIÓN DE SINCRONIZACIÓN (reutilizable) ======
+// Lee el estado del localStorage y actualiza el 2D. Se usa al cargar y cuando el 3D cambia algo.
+function syncFromStorage() {
+  const saved = loadCandleStates();
+  if (saved && saved.currentNight === currentNight) {
+    candleStates = saved.candleStates;
+    litCandles.clear();
+    candleStates.forEach(state => {
+      if (state.litAt && !state.consumed) {
+        litCandles.add(state.idx);
+      }
+    });
+  } else {
+    // Sin estado guardado o noche diferente: empezar con TODO APAGADO (no forzar central)
+    initCandleStates();
+    litCandles.clear();
+    // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
+  }
+}
+
 // ====== CONSUMO Y APAGADO AUTOMÁTICO ======
 function updateCandleConsumption() {
   const now = Date.now();
@@ -136,11 +193,11 @@ function checkAndResetForNextNight() {
   }
 }
 
+// ====== AJUSTE 2: resetAllCandles() ya no fuerza la central ======
 function resetAllCandles() {
   initCandleStates();
   litCandles.clear();
-  litCandles.add(4);
-  candleStates[4].litAt = Date.now();
+  // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
   clearCandleStates();
   updateMenorah();
 }
@@ -303,28 +360,13 @@ function createSpark(pos, flameY) {
   setTimeout(() => { if (spark.parentNode) spark.parentNode.removeChild(spark); }, duration * 1000);
 }
 
-// ====== INICIALIZACIÓN ======
+// ====== AJUSTE 3: initMenorah() usa syncFromStorage() en lugar de forzar central ======
 function initMenorah() {
   flameAnimations.forEach(interval => clearInterval(interval));
   flameAnimations = [];
   drawHolders();
 
-  const saved = loadCandleStates();
-  if (saved && saved.currentNight === currentNight) {
-    candleStates = saved.candleStates;
-    litCandles.clear();
-    candleStates.forEach(state => {
-      if (state.litAt && !state.consumed) {
-        litCandles.add(state.idx);
-      }
-    });
-  } else {
-    initCandleStates();
-    litCandles.clear();
-    litCandles.add(4);
-    candleStates[4].litAt = Date.now();
-  }
-
+  syncFromStorage(); // ← Reemplaza el bloque if/else anterior
   checkAndResetForNextNight();
 
   drawCandles();
@@ -415,14 +457,13 @@ function handleCandleTap(e) {
   lightCandle(idx);
 }
 
-// ====== REINICIAR ======
+// ====== AJUSTE 4: resetCandles() ya no fuerza la central ======
 function resetCandles() {
   flameAnimations.forEach(interval => clearInterval(interval));
   flameAnimations = [];
   initCandleStates();
   litCandles.clear();
-  litCandles.add(4);
-  candleStates[4].litAt = Date.now();
+  // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
   clearCandleStates();
   updateMenorah();
   guideActive = false;
@@ -476,6 +517,15 @@ candlesGroup.addEventListener('touchend', function(e) {
     if (dist < minDist) { minDist = dist; closest = i; }
   });
   if (closest >= 0) lightCandle(closest);
+});
+
+// ====== AJUSTE 5: LISTENER DE SINCRONIZACIÓN EN TIEMPO REAL ======
+// Cuando el 3D cambia el estado en localStorage, el 2D se actualiza automáticamente.
+window.addEventListener('storage', function(e) {
+  if (e.key === STORAGE_KEY) {
+    syncFromStorage();
+    updateMenorah();
+  }
 });
 
 // ====== ACTUALIZACIÓN PERIÓDICA ======
