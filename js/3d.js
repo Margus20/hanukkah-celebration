@@ -91,6 +91,44 @@ function showToast(key) {
   toastTimer = setTimeout(() => { tEl.className = ''; }, 3200);
 }
 
+// ====== CÁMARA RESPONSIVE MOBILE-FIRST ======
+function adjustCameraForScreen() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / h;
+  
+  if (aspect < 0.6) {
+    // Móvil muy estrecho (ej: 360x740)
+    camera.fov = 62;
+    camera.position.set(0, 4.0, 25);
+    controls.minDistance = 18;
+    controls.maxDistance = 40;
+  } else if (aspect < 0.85) {
+    // Móvil estándar (ej: 412x892)
+    camera.fov = 56;
+    camera.position.set(0, 4.2, 22);
+    controls.minDistance = 15;
+    controls.maxDistance = 35;
+  } else if (aspect < 1.1) {
+    // Tablet vertical o móvil apaisado
+    camera.fov = 48;
+    camera.position.set(0, 4.5, 19);
+    controls.minDistance = 12;
+    controls.maxDistance = 32;
+  } else {
+    // Tablet horizontal o escritorio
+    camera.fov = 42;
+    camera.position.set(0, 4.5, 17);
+    controls.minDistance = 10;
+    controls.maxDistance = 30;
+  }
+  
+  camera.lookAt(0, 3, 0);
+  controls.target.set(0, 3, 0);
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+}
+
 // ====== ESCENA ======
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -103,8 +141,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.getElementById('canvas-container').appendChild(renderer.domElement);
-camera.position.set(0, 4.5, 17);
-camera.lookAt(0, 3, 0);
+
+// Aplicar cámara responsive al iniciar
+adjustCameraForScreen();
 
 // ====== ORBIT CONTROLS ======
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -112,10 +151,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.rotateSpeed = 0.6;
 controls.zoomSpeed = 0.8;
-controls.minDistance = 10;
-controls.maxDistance = 30;
 controls.maxPolarAngle = Math.PI / 2.1;
-controls.target.set(0, 3, 0);
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.5;
 
@@ -420,11 +456,10 @@ function animate() {
 animate();
 if (window.__diagLog) window.__diagLog('✅ Loop iniciado', 'ok');
 
-// ====== RESIZE ======
+// ====== RESIZE RESPONSIVE ======
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  adjustCameraForScreen();
 });
 
 // ====== CAMBIO DE IDIOMA EN VIVO (desde otra pestaña) ======
