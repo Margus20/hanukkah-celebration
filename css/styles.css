@@ -136,9 +136,9 @@ select option { color: #0a1628; background: #fff; }
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10,22,40,.9); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; padding: 20px; }
 .modal-overlay.show { opacity: 1; pointer-events: auto; }
 .modal-content { background: #132240; border: 1px solid rgba(232,197,71,.3); border-radius: 16px; padding: 20px; width: 100%; max-width: 400px; text-align: center; position: relative; box-shadow: 0 10px 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }
-.modal-close { position: absolute; top: 12px; right: 16px; background: none; border: none; color: #8a9bb5; font-size: 1.5em; cursor: pointer; line-height: 1; min-height: 44px; min-width: 44px; }
-.modal-close:hover { color: #fff; }
-.modal-content h3 { color: #f5e6b8; margin-bottom: 8px; font-family: 'Playfair Display',serif; font-size: 1.2em; }
+.modal-close { position: absolute; top: 10px; right: 10px; z-index: 10; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(232,197,71,0.4); color: #e8c547; font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; min-height: 36px; min-width: 36px; transition: all 0.2s ease; }
+.modal-close:hover { background: rgba(232,197,71,0.2); color: #fff; transform: scale(1.1); }
+.modal-content h3 { color: #f5e6b8; margin-bottom: 8px; font-family: 'Playfair Display',serif; font-size: 1.2em; padding-right: 48px; padding-left: 48px; word-wrap: break-word; overflow-wrap: break-word; }
 .modal-content > p { color: #8a9bb5; font-size: 0.85em; margin-bottom: 20px; line-height: 1.45; }
 .donate-method { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 16px; margin-bottom: 12px; text-align: center; }
 .donate-method:last-child { margin-bottom: 0; }
@@ -170,6 +170,8 @@ select option { color: #0a1628; background: #fff; }
   .blessing .heb { font-size: 1.2em; }
   #guideBox { font-size: 0.92em; }
   .donate-fab { font-size: 0.9em; padding: 10px 20px; }
+  .modal-content h3 { font-size: 1.4em; padding-right: 56px; padding-left: 56px; }
+  .modal-close { width: 40px; height: 40px; font-size: 24px; top: 12px; right: 12px; }
 }
 
 /* ====== ESCRITORIO (1024px+) ====== */
@@ -178,4 +180,4 @@ select option { color: #0a1628; background: #fff; }
   h1 { font-size: 2.6em; }
   .big-date { font-size: 1.2em; }
   .container { max-width: 720px; }
-                }
+}
