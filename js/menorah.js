@@ -1,42 +1,8 @@
-// ====== INTERFAZ DE USUARIO (UI) - BILINGÜE ======
+// ====== MENORÁ SVG - VERSIÓN REFACTORIZADA ======
+// Secciones: 1) Variables globales, 2) Constantes, 3) Estado, 4) Persistencia, 
+// 5) Lógica ceremonial, 6) Dibujo SVG, 7) Animaciones, 8) Eventos, 9) Sincronización
 
-// Pinta los botones de las 8 noches y bloquea las que aún no han llegado
-function renderDayTabs(active) {
-  const tabs = document.getElementById('dayTabs');
-  tabs.innerHTML = '';
-  for (let i = 1; i <= 8; i++) {
-    const b = document.createElement('button');
-    b.textContent = t('night_label') + ' ' + i;
-    const locked = !demoMode && i > active;
-    if (locked) b.classList.add('locked');
-    if (i === currentNight) b.classList.add('active');
-    b.onclick = function() {
-      if (locked) {
-        showToast(t('toast_locked'), 'warning');
-        return;
-      }
-      setNight(i, false);
-    };
-    tabs.appendChild(b);
-  }
-}
-
-// Cambiar a una noche concreta: redibuja el SVG con el estado correcto
-function setNight(n, locked) {
-  currentNight = n;
-  initMenorah(); // dibuja portavelas, velas y el Shamash encendido
-  document.getElementById('shehejeianu').style.display = (n === 1) ? 'block' : 'none';
-  const g = document.getElementById('guideBox');
-  if (locked) {
-    g.textContent = tReplace('status_locked', n);
-  } else {
-    g.textContent = tFormat('status_night', { n: n, s: n > 1 ? 's' : '' });
-  }
-  renderDayTabs(currentNight);
-}
-
-// ====== MENORÁ SVG CON CONSUMO REALISTA, PERSISTENCIA, BILINGÜE Y ORDEN CEREMONIAL ======
-
+// ====== 1) VARIABLES GLOBALES ======
 const svg = document.getElementById('menorahSVG');
 const candlesGroup = document.getElementById('candles');
 const flamesGroup = document.getElementById('flames');
@@ -44,60 +10,20 @@ const holdersGroup = document.getElementById('holders');
 const container = document.getElementById('menorahContainer');
 
 let isDragging = false;
-let dragFlame = null;
 let litCandles = new Set();
 let flameAnimations = [];
-
-// ====== ESTADO INDIVIDUAL DE CADA VELA ======
 let candleStates = [];
-const STORAGE_KEY = 'hanukkah_candle_states';
-const BURN_DURATION_REAL = 4 * 60 * 60 * 1000; // 4 horas en modo real
-const BURN_DURATION_DEMO = 3 * 60 * 1000;      // 3 minutos en modo demo (acelerado)
-const RESET_BEFORE = 60 * 60 * 1000;           // 1 hora antes del próximo encendido
+let guideActive = false;
 
-// Devuelve la duración según el modo activo
+// ====== 2) CONSTANTES ======
+const STORAGE_KEY = 'hanukkah_candle_states';
+const BURN_DURATION_REAL = 4 * 60 * 60 * 1000;
+const BURN_DURATION_DEMO = 3 * 60 * 1000;
+const RESET_BEFORE = 60 * 60 * 1000;
+
+// ====== 3) FUNCIONES DE ESTADO ======
 function getBurnDuration() {
   return (typeof demoMode !== 'undefined' && demoMode) ? BURN_DURATION_DEMO : BURN_DURATION_REAL;
-}
-
-// ====== ORDEN CEREMONIAL EXACTO (Halajá) ======
-// Regla: Se colocan de derecha a izquierda, se encienden de izquierda a derecha 
-// (de la más nueva a la más vieja). El Shamash (índice 4) siempre va primero.
-// Posiciones en la fila: 0,1,2,3 (izquierda) y 5,6,7,8 (derecha).
-
-function getCandleOrderForNight(n) {
-  // Lista de todas las velas en orden físico de izquierda a derecha (sin el Shamash)
-  const allPositions = [0, 1, 2, 3, 5, 6, 7, 8];
-  
-  // Para la noche n, las velas activas son las últimas n de esta lista.
-  // Noche 1: [8]
-  // Noche 2: [7, 8]
-  // Noche 3: [6, 7, 8]
-  // Noche 8: [0, 1, 2, 3, 5, 6, 7, 8]
-  const activeCandles = allPositions.slice(8 - n);
-  
-  // El orden de encendido es: Shamash (4) primero, luego las activas de izquierda a derecha.
-  return [4, ...activeCandles];
-}
-
-// Devuelve el índice de la siguiente vela que debe encenderse
-function getNextCandleToLight() {
-  const order = getCandleOrderForNight(currentNight);
-  for (let i = 0; i < order.length; i++) {
-    if (!litCandles.has(order[i])) {
-      return order[i];
-    }
-  }
-  return -1; // Todas encendidas
-}
-
-// Verifica si una vela puede encenderse en este momento
-function canLightCandle(idx) {
-  if (litCandles.has(idx)) return { allowed: false, reason: 'already_lit' };
-  const next = getNextCandleToLight();
-  if (next === -1) return { allowed: false, reason: 'all_lit' };
-  if (idx !== next) return { allowed: false, reason: 'wrong_order', correct: next };
-  return { allowed: true };
 }
 
 function initCandleStates() {
@@ -107,7 +33,7 @@ function initCandleStates() {
   }
 }
 
-// ====== PERSISTENCIA ======
+// ====== 4) PERSISTENCIA ======
 function saveCandleStates() {
   const state = {
     candleStates: candleStates,
@@ -132,10 +58,11 @@ function clearCandleStates() {
   localStorage.removeItem(STORAGE_KEY);
 }
 
-// ====== AJUSTE 1: FUNCIÓN DE SINCRONIZACIÓN (reutilizable) ======
-// Lee el estado del localStorage y actualiza el 2D. Se usa al cargar y cuando el 3D cambia algo.
+// ====== 5) SINCRONIZACIÓN (ARREGLADO: respeta modo demo) ======
 function syncFromStorage() {
   const saved = loadCandleStates();
+  
+  // Si hay estado guardado y la noche coincide, cargarlo
   if (saved && saved.currentNight === currentNight) {
     candleStates = saved.candleStates;
     litCandles.clear();
@@ -145,14 +72,45 @@ function syncFromStorage() {
       }
     });
   } else {
-    // Sin estado guardado o noche diferente: empezar con TODO APAGADO (no forzar central)
+    // Sin estado guardado o noche diferente
     initCandleStates();
     litCandles.clear();
-    // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
+    
+    // ARREGLO: Si es modo demo, encender la central automáticamente
+    if (typeof demoMode !== 'undefined' && demoMode) {
+      litCandles.add(4);
+      candleStates[4].litAt = Date.now();
+      saveCandleStates();
+    }
   }
 }
 
-// ====== CONSUMO Y APAGADO AUTOMÁTICO ======
+// ====== 6) LÓGICA CEREMONIAL ======
+function getCandleOrderForNight(n) {
+  const allPositions = [0, 1, 2, 3, 5, 6, 7, 8];
+  const activeCandles = allPositions.slice(8 - n);
+  return [4, ...activeCandles];
+}
+
+function getNextCandleToLight() {
+  const order = getCandleOrderForNight(currentNight);
+  for (let i = 0; i < order.length; i++) {
+    if (!litCandles.has(order[i])) {
+      return order[i];
+    }
+  }
+  return -1;
+}
+
+function canLightCandle(idx) {
+  if (litCandles.has(idx)) return { allowed: false, reason: 'already_lit' };
+  const next = getNextCandleToLight();
+  if (next === -1) return { allowed: false, reason: 'all_lit' };
+  if (idx !== next) return { allowed: false, reason: 'wrong_order', correct: next };
+  return { allowed: true };
+}
+
+// ====== 7) CONSUMO Y RESET ======
 function updateCandleConsumption() {
   const now = Date.now();
   const burn = getBurnDuration();
@@ -176,7 +134,6 @@ function updateCandleConsumption() {
   }
 }
 
-// ====== RESTABLECIMIENTO AUTOMÁTICO ======
 function checkAndResetForNextNight() {
   if (typeof demoMode !== 'undefined' && demoMode) return;
   const nextNight = currentNight + 1;
@@ -193,16 +150,14 @@ function checkAndResetForNextNight() {
   }
 }
 
-// ====== AJUSTE 2: resetAllCandles() ya no fuerza la central ======
 function resetAllCandles() {
   initCandleStates();
   litCandles.clear();
-  // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
   clearCandleStates();
   updateMenorah();
 }
 
-// ====== TOAST BILINGÜE ======
+// ====== 8) TOAST ======
 let toastTimer = null;
 function showToast(msg, tipo) {
   const t = document.getElementById('toast');
@@ -214,7 +169,7 @@ function showToast(msg, tipo) {
   toastTimer = setTimeout(() => { t.className = 'toast'; }, 3200);
 }
 
-// ====== DIBUJO ======
+// ====== 9) DIBUJO SVG ======
 function drawHolders() {
   holdersGroup.innerHTML = '';
   WICK_POSITIONS.forEach(pos => {
@@ -328,6 +283,7 @@ function drawFlame(pos, idx) {
   return flame;
 }
 
+// ====== 10) ANIMACIONES (CHISPAS) ======
 function startSparks(pos, flameY, idx) {
   const sparkInterval = setInterval(() => {
     const state = candleStates[idx];
@@ -360,13 +316,13 @@ function createSpark(pos, flameY) {
   setTimeout(() => { if (spark.parentNode) spark.parentNode.removeChild(spark); }, duration * 1000);
 }
 
-// ====== AJUSTE 3: initMenorah() usa syncFromStorage() en lugar de forzar central ======
+// ====== 11) INICIALIZACIÓN Y ACTUALIZACIÓN ======
 function initMenorah() {
   flameAnimations.forEach(interval => clearInterval(interval));
   flameAnimations = [];
   drawHolders();
 
-  syncFromStorage(); // ← Reemplaza el bloque if/else anterior
+  syncFromStorage();
   checkAndResetForNextNight();
 
   drawCandles();
@@ -382,7 +338,7 @@ function updateMenorah() {
   litCandles.forEach(i => drawFlame(WICK_POSITIONS[i], i));
 }
 
-// ====== ENCENDER VELA CON VALIDACIÓN DE ORDEN ======
+// ====== 12) ENCENDIDO DE VELAS ======
 function lightCandle(idx) {
   if (litCandles.has(idx)) return;
   
@@ -392,7 +348,6 @@ function lightCandle(idx) {
     if (check.reason === 'all_lit') {
       showToast(t('toast_max_candles'), 'warning');
     } else if (check.reason === 'wrong_order') {
-      const correctPos = WICK_POSITIONS[check.correct];
       const isShamash = (check.correct === 4);
       let msg;
       if (currentLang === 'en') {
@@ -424,7 +379,6 @@ function lightCandle(idx) {
   if (guideActive) { clearHighlight(); nextGuideStep(); }
 }
 
-// Resaltar la vela correcta con un brillo dorado
 function highlightCandle(idx) {
   clearHighlight();
   const pos = WICK_POSITIONS[idx];
@@ -449,6 +403,7 @@ function clearHighlight() {
   document.querySelectorAll('.candle-highlight').forEach(h => h.remove());
 }
 
+// ====== 13) EVENTOS DE TOQUE/CLIC ======
 function handleCandleTap(e) {
   if (isDragging) return;
   const target = e.target;
@@ -457,24 +412,43 @@ function handleCandleTap(e) {
   lightCandle(idx);
 }
 
-// ====== AJUSTE 4: resetCandles() ya no fuerza la central ======
+candlesGroup.addEventListener('click', handleCandleTap);
+candlesGroup.addEventListener('touchend', function(e) {
+  if (isDragging) return;
+  const touch = e.changedTouches[0];
+  const pt = svg.createSVGPoint();
+  pt.x = touch.clientX;
+  pt.y = touch.clientY;
+  const svgPt = pt.matrixTransform(svg.getScreenCTM().inverse());
+  let closest = -1;
+  let minDist = 30;
+  WICK_POSITIONS.forEach((pos, i) => {
+    if (i === 4) return;
+    const dist = Math.sqrt(Math.pow(svgPt.x - pos.x, 2) + Math.pow(svgPt.y - pos.y, 2));
+    if (dist < minDist) { minDist = dist; closest = i; }
+  });
+  if (closest >= 0) lightCandle(closest);
+});
+
+// ====== 14) REINICIAR ======
 function resetCandles() {
   flameAnimations.forEach(interval => clearInterval(interval));
   flameAnimations = [];
   initCandleStates();
   litCandles.clear();
-  // NO hacemos litCandles.add(4) ni candleStates[4].litAt = Date.now()
   clearCandleStates();
   updateMenorah();
   guideActive = false;
 }
 
-// ====== MODO AUTOMÁTICO (respeta el orden ceremonial) ======
+// ====== 15) MODO AUTOMÁTICO ======
 async function autoLight() {
   resetCandles();
   const order = getCandleOrderForNight(currentNight);
   document.getElementById('autoBtn').disabled = true;
-  document.getElementById('guideBox').textContent = currentLang === 'en' ? 'Auto mode: lighting in ceremonial order...' : 'Modo automático: encendiendo en orden ceremonial...';
+  document.getElementById('guideBox').textContent = currentLang === 'en' 
+    ? 'Auto mode: lighting in ceremonial order...' 
+    : 'Modo automático: encendiendo en orden ceremonial...';
 
   for (let i = 0; i < order.length; i++) {
     const msg = currentLang === 'en'
@@ -500,27 +474,9 @@ async function autoLight() {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// ====== EVENTOS ======
-candlesGroup.addEventListener('click', handleCandleTap);
-candlesGroup.addEventListener('touchend', function(e) {
-  if (isDragging) return;
-  const touch = e.changedTouches[0];
-  const pt = svg.createSVGPoint();
-  pt.x = touch.clientX;
-  pt.y = touch.clientY;
-  const svgPt = pt.matrixTransform(svg.getScreenCTM().inverse());
-  let closest = -1;
-  let minDist = 30;
-  WICK_POSITIONS.forEach((pos, i) => {
-    if (i === 4) return;
-    const dist = Math.sqrt(Math.pow(svgPt.x - pos.x, 2) + Math.pow(svgPt.y - pos.y, 2));
-    if (dist < minDist) { minDist = dist; closest = i; }
-  });
-  if (closest >= 0) lightCandle(closest);
-});
-
-// ====== AJUSTE 5: LISTENER DE SINCRONIZACIÓN EN TIEMPO REAL ======
-// Cuando el 3D cambia el estado en localStorage, el 2D se actualiza automáticamente.
+// ====== 16) SINCRONIZACIÓN ENTRE PÁGINAS (ARREGLADO) ======
+// El evento 'storage' solo funciona entre pestañas diferentes.
+// Para sincronizar al navegar entre index.html y 3d.html, leemos el estado al cargar.
 window.addEventListener('storage', function(e) {
   if (e.key === STORAGE_KEY) {
     syncFromStorage();
@@ -528,7 +484,13 @@ window.addEventListener('storage', function(e) {
   }
 });
 
-// ====== ACTUALIZACIÓN PERIÓDICA ======
+// También sincronizar al volver a la página (cuando el usuario regresa del 3D)
+window.addEventListener('focus', function() {
+  syncFromStorage();
+  updateMenorah();
+});
+
+// ====== 17) ACTUALIZACIÓN PERIÓDICA ======
 setInterval(() => {
   updateCandleConsumption();
 }, 30000);
