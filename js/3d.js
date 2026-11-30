@@ -96,33 +96,29 @@ function adjustCameraForScreen() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const aspect = w / h;
-  
+
   if (aspect < 0.6) {
-    // Móvil muy estrecho (ej: 360x740)
     camera.fov = 62;
     camera.position.set(0, 4.0, 25);
     controls.minDistance = 18;
     controls.maxDistance = 40;
   } else if (aspect < 0.85) {
-    // Móvil estándar (ej: 412x892)
     camera.fov = 56;
     camera.position.set(0, 4.2, 22);
     controls.minDistance = 15;
     controls.maxDistance = 35;
   } else if (aspect < 1.1) {
-    // Tablet vertical o móvil apaisado
     camera.fov = 48;
     camera.position.set(0, 4.5, 19);
     controls.minDistance = 12;
     controls.maxDistance = 32;
   } else {
-    // Tablet horizontal o escritorio
     camera.fov = 42;
     camera.position.set(0, 4.5, 17);
     controls.minDistance = 10;
     controls.maxDistance = 30;
   }
-  
+
   camera.lookAt(0, 3, 0);
   controls.target.set(0, 3, 0);
   camera.aspect = aspect;
@@ -142,9 +138,6 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-// Aplicar cámara responsive al iniciar
-adjustCameraForScreen();
-
 // ====== ORBIT CONTROLS ======
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -154,6 +147,9 @@ controls.zoomSpeed = 0.8;
 controls.maxPolarAngle = Math.PI / 2.1;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.5;
+
+// Ahora sí, aplicar encuadre responsive (controls ya existe)
+adjustCameraForScreen();
 
 // ====== ILUMINACIÓN ======
 scene.add(new THREE.HemisphereLight(0x3a4a6a, 0x1a1408, 0.6));
@@ -258,7 +254,6 @@ const matDrip = new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.5
 // ====== GEOMETRÍA: TRONCO CENTRAL ALTO + 8 BRAZOS EN ABANICO ======
 const group = new THREE.Group();
 
-// Base en 3 niveles (más compacta)
 const b1 = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.4, 0.35, 48), matGoldDark);
 b1.position.y = -0.18; b1.receiveShadow = true; group.add(b1);
 const b2 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.7, 0.45, 48), matGold);
@@ -268,16 +263,13 @@ b3.position.y = 0.62; b3.castShadow = true; group.add(b3);
 const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.1, 12, 48), matGold);
 ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; group.add(ring);
 
-// TRONCO CENTRAL ALTO (columna de la que salen los 8 brazos)
 const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 4.0, 24), matGold);
 trunk.position.y = 2.6; trunk.castShadow = true; group.add(trunk);
-// Nudos decorativos
 const knot1 = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16), matGold);
 knot1.position.y = 1.4; knot1.scale.y = 0.7; group.add(knot1);
 const knot2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), matGold);
 knot2.position.y = 2.8; knot2.scale.y = 0.7; group.add(knot2);
 
-// Copas a la MISMA altura (y=3.2), Shamash más alto (y=4.0). Ancho reducido a ±4.0
 const CUP_Y = 3.2;
 const SHAMASH_Y = 4.0;
 const positions = [
@@ -285,7 +277,6 @@ const positions = [
   { x: 0, y: SHAMASH_Y },
   { x: 1.0, y: CUP_Y }, { x: 2.0, y: CUP_Y }, { x: 3.0, y: CUP_Y }, { x: 4.0, y: CUP_Y }
 ];
-// Altura en el tronco donde nace cada brazo (internos arriba, externos abajo)
 const armStartY = { 1.0: 2.7, 2.0: 2.2, 3.0: 1.7, 4.0: 1.2 };
 
 const candles = [], flames = [], drips = [], flameLights = [];
@@ -303,17 +294,14 @@ function makeArm(xEnd, yCup) {
 }
 
 positions.forEach((pos, i) => {
-  // Brazo curvo (el Shamash usa el tronco, no necesita brazo)
   if (i !== 4) {
     const arm = new THREE.Mesh(makeArm(pos.x, pos.y), matGold);
     arm.castShadow = true; group.add(arm);
   }
 
-  // Portavelas en forma de copa
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.16, 0.3, 20), matGold);
   cup.position.set(pos.x, pos.y + 0.15, 0); cup.castShadow = true; group.add(cup);
 
-  // Vela
   const h = i === 4 ? 2.6 : 2.0;
   const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, h, 24), matCandle);
   candle.position.set(pos.x, pos.y + 0.3 + h / 2, 0);
@@ -321,22 +309,18 @@ positions.forEach((pos, i) => {
   candle.userData = { idx: i, origH: h, currH: h, baseY: pos.y + 0.3 };
   group.add(candle); candles.push(candle);
 
-  // Mecha
   const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6),
     new THREE.MeshBasicMaterial({ color: 0x222222 }));
   wick.position.set(pos.x, pos.y + 0.3 + h + 0.08, 0); group.add(wick);
 
-  // Llama exterior
   const fGeo = new THREE.SphereGeometry(0.2, 16, 16); fGeo.scale(1, 2.1, 1);
   const f = new THREE.Mesh(fGeo, matFlame); f.position.set(pos.x, pos.y + 0.3 + h + 0.32, 0);
   f.visible = false; group.add(f); flames.push(f);
 
-  // Llama interior
   const fiGeo = new THREE.SphereGeometry(0.1, 12, 12); fiGeo.scale(1, 1.7, 1);
   const fi = new THREE.Mesh(fiGeo, matFlameCore); fi.position.set(pos.x, pos.y + 0.3 + h + 0.28, 0);
   fi.visible = false; group.add(fi); flames.push(fi);
 
-  // Luz puntual de la llama
   const fl = new THREE.PointLight(0xff9a3c, 0, 6, 2);
   fl.position.set(pos.x, pos.y + 0.3 + h + 0.4, 0); group.add(fl); flameLights.push(fl);
 });
