@@ -125,3 +125,10 @@ body {
   #loading { padding: 20px 24px; font-size: 0.85em; }
   .spinner { width: 36px; height: 36px; }
 }
+
+/* ====== CONSOLE DE DIAGNÓSTICO OCULTA (sin eliminar el código) ====== */
+/* Para reactivarla en el futuro, basta con cambiar estos dos display: none */
+/* por display: block, o eliminar este bloque. El JS sigue vivo por detrás. */
+#diag, #diag-toggle {
+  display: none !important;
+}
