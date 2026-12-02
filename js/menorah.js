@@ -403,12 +403,13 @@ function clearHighlight() {
   document.querySelectorAll('.candle-highlight').forEach(h => h.remove());
 }
 
-// ====== 13) EVENTOS DE TOQUE/CLIC ======
+// ====== 13) EVENTOS DE TOQUE/CLIC (AJUSTADO: central ya se puede tocar) ======
 function handleCandleTap(e) {
   if (isDragging) return;
   const target = e.target;
   const idx = parseInt(target.getAttribute('data-idx'));
-  if (isNaN(idx) || idx === 4) return;
+  // CAMBIO: quitamos "|| idx === 4" para permitir tocar la central
+  if (isNaN(idx)) return;
   lightCandle(idx);
 }
 
@@ -423,7 +424,7 @@ candlesGroup.addEventListener('touchend', function(e) {
   let closest = -1;
   let minDist = 30;
   WICK_POSITIONS.forEach((pos, i) => {
-    if (i === 4) return;
+    // CAMBIO: quitamos "if (i === 4) return;" para permitir tocar la central
     const dist = Math.sqrt(Math.pow(svgPt.x - pos.x, 2) + Math.pow(svgPt.y - pos.y, 2));
     if (dist < minDist) { minDist = dist; closest = i; }
   });
@@ -474,9 +475,7 @@ async function autoLight() {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// ====== 16) SINCRONIZACIÓN ENTRE PÁGINAS (ARREGLADO) ======
-// El evento 'storage' solo funciona entre pestañas diferentes.
-// Para sincronizar al navegar entre index.html y 3d.html, leemos el estado al cargar.
+// ====== 16) SINCRONIZACIÓN ENTRE PÁGINAS ======
 window.addEventListener('storage', function(e) {
   if (e.key === STORAGE_KEY) {
     syncFromStorage();
@@ -484,7 +483,6 @@ window.addEventListener('storage', function(e) {
   }
 });
 
-// También sincronizar al volver a la página (cuando el usuario regresa del 3D)
 window.addEventListener('focus', function() {
   syncFromStorage();
   updateMenorah();
