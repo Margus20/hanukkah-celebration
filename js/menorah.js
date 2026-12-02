@@ -442,8 +442,21 @@ function resetCandles() {
   guideActive = false;
 }
 
-// ====== 15) MODO AUTOMÁTICO ======
+// ====== 15) MODO AUTOMÁTICO (CON BLOQUEO FUERA DE JANUCÁ) ======
 async function autoLight() {
+  // VALIDACIÓN: solo funciona si es Janucá o si está activo el modo demo
+  const isHanukkah = (typeof isHanukkahActive === 'function') ? isHanukkahActive() : false;
+  if (!isHanukkah && !demoMode) {
+    const firstDate = (typeof getFirstHanukkahDateFormatted === 'function') 
+      ? getFirstHanukkahDateFormatted() 
+      : (currentLang === 'en' ? 'December 4, 2026' : '4 de diciembre de 2026');
+    const msg = currentLang === 'en'
+      ? '⌛ It\'s not Hanukkah yet. The first candle lights on ' + firstDate + '. Enable Demo mode to practice.'
+      : '⌛ Aún no es Janucá. La primera vela se enciende el ' + firstDate + '. Activa el Modo demostración para practicar.';
+    showToast(msg, 'warning');
+    return;
+  }
+
   resetCandles();
   const order = getCandleOrderForNight(currentNight);
   document.getElementById('autoBtn').disabled = true;
